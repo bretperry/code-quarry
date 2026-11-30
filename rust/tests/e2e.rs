@@ -389,3 +389,63 @@ fn a_stray_index_in_a_parent_folder_does_not_hijack_a_nested_repo() {
     assert!(!out.contains("outer_marker"), "{out}");
     assert!(inner.0.join(".quarry/index").is_file());
 }
+
+/// A fake `git` first on PATH that records its pid, then hangs.
+#[cfg(unix)]
+fn hung_git(repo: &Repo) -> (PathBuf, PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = repo.0.join("fakebin");
+    fs::create_dir_all(&bin).unwrap();
+    let pidfile = repo.0.join("git.pid");
+    let script = bin.join("git");
+    fs::write(&script, format!("#!/bin/sh\necho $$ > {}\nexec sleep 60\n", pidfile.display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    (bin, pidfile)
+}
+
+#[cfg(unix)]
+fn with_hung_git(repo: &Repo, args: &[&str]) -> (Output, PathBuf, std::time::Duration) {
+    let (bin, pidfile) = hung_git(repo);
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let start = std::time::Instant::now();
+    let out = Command::new(env!("CARGO_BIN_EXE_quarry"))
+        .args(args)
+        .current_dir(&repo.0)
+        .env("PATH", path)
+        .env("QUARRY_GIT_TIMEOUT_MS", "300")
+        .output()
+        .unwrap();
+    (out, pidfile, start.elapsed())
+}
+
+#[cfg(unix)]
+fn assert_killed(pidfile: &Path) {
+    let pid = fs::read_to_string(pidfile).expect("fake git never ran").trim().to_string();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let alive = Command::new("kill").args(["-0", &pid]).stderr(Stdio::null()).status().unwrap().success();
+    assert!(!alive, "hung git {pid} was left running");
+}
+
+#[test]
+#[cfg(unix)]
+fn a_hung_git_ls_files_fails_and_is_killed() {
+    let repo = Repo::new();
+    repo.write("a.py", "def f():\n    return 1\n");
+    let (out, pidfile, took) = with_hung_git(&repo, &["index", "."]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("timed out"), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(took.as_secs() < 10, "{took:?}");
+    assert!(!repo.0.join(".quarry/index").exists(), "must not fall back to walking the folder");
+    assert_killed(&pidfile);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_hung_git_rev_parse_does_not_hang_search() {
+    let repo = Repo::new();
+    repo.write("a.py", "def f():\n    return 1\n");
+    let (out, pidfile, took) = with_hung_git(&repo, &["search", "anything"]);
+    assert!(!out.status.success());
+    assert!(took.as_secs() < 10, "{took:?}");
+    assert_killed(&pidfile);
+}

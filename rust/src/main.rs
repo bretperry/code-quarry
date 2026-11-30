@@ -1,5 +1,6 @@
 mod chunk;
 mod embed;
+mod git;
 mod help;
 mod index;
 mod out;

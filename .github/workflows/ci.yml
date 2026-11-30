@@ -1,4 +1,6 @@
 # Tests and lint on every push and PR. Hosted runners: this repo is public and free there.
+# No Windows job yet: the e2e suite assumes unix paths and a POSIX shell. release.yml builds and
+# smoke-tests the Windows binary on every tag.
 name: ci
 
 on:
@@ -36,4 +38,4 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - run: cargo clippy --locked --all-targets
+      - run: cargo clippy --locked --all-targets -- -D warnings

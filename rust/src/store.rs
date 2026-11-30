@@ -104,8 +104,13 @@ impl Index {
 
         remove_stale_temps(&dir);
         let tmp = dir.join(format!("{FILE}.tmp.{}", std::process::id()));
+        // A leftover with a reused pid would keep its old mode, or be a planted symlink.
+        let _ = fs::remove_file(&tmp);
         write_private(&tmp, &out).map_err(|e| format!("writing {}: {e}", tmp.display()))?;
-        fs::rename(&tmp, &path).map_err(|e| format!("replacing {}: {e}", path.display()))
+        fs::rename(&tmp, &path).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            format!("replacing {}: {e}", path.display())
+        })
     }
 
     /// Reads an index. Any mismatch in version, redactor, model, or shape is an error: vectors
@@ -161,7 +166,7 @@ fn remove_stale_temps(dir: &Path) {
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let mut opts = fs::OpenOptions::new();
-    opts.write(true).create(true).truncate(true);
+    opts.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
     opts.open(path)?.write_all(bytes)

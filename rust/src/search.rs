@@ -137,9 +137,16 @@ fn print_hit(root: &Path, index: &Index, c: &ChunkEntry, score: f32, max_lines: 
 
 /// The git repo holding `start`, if any.
 pub fn git_root(start: &Path) -> Option<PathBuf> {
-    let out = std::process::Command::new("git").arg("-C").arg(start).args(["rev-parse", "--show-toplevel"]).output().ok()?;
-    let top = String::from_utf8(out.stdout).ok()?;
-    if out.status.success() && !top.trim().is_empty() { PathBuf::from(top.trim()).canonicalize().ok() } else { None }
+    let out = match crate::git::run(start, &["rev-parse", "--show-toplevel"]) {
+        Ok(out) => out,
+        Err(crate::git::Failed::TimedOut) => {
+            eprintln!("quarry: git timed out, so this folder is treated as outside git.");
+            return None;
+        }
+        Err(_) => return None,
+    };
+    let top = String::from_utf8(out).ok()?;
+    if !top.trim().is_empty() { PathBuf::from(top.trim()).canonicalize().ok() } else { None }
 }
 
 /// Finds the index for `start`, building it first when there is none in a git repo, or rebuilding
@@ -156,7 +163,10 @@ fn fresh_index(start: &Path, refresh: bool) -> Result<(PathBuf, Index), String> 
         }
     };
     let index = Index::load(&root)?;
-    if refresh && index::is_stale(&root, &index) {
+    if refresh && index::is_stale(&root, &index).unwrap_or_else(|e| {
+        eprintln!("quarry: {e} Searching the existing index.");
+        false
+    }) {
         eprintln!("quarry: files changed since indexing, re-indexing.");
         match index::build(&root).and_then(|note| Index::load(&root).map(|i| (note, i))) {
             Ok((note, fresh)) => {
