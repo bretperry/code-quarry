@@ -25,7 +25,7 @@ pub struct Chunk {
     pub content: String,
 }
 
-/// Language label stored in the DB plus its tree-sitter grammar, keyed by file extension.
+/// Language label plus its tree-sitter grammar, keyed by file extension.
 pub fn lang_for(ext: &str) -> Option<(&'static str, Language)> {
     Some(match ext {
         "py" => ("python", tree_sitter_python::LANGUAGE.into()),

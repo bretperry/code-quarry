@@ -11,6 +11,7 @@ const SKIP_DIRS: &[&str] = &[
     ".git", ".quarry", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "target", "vendor",
 ];
 pub const MAX_FILE_BYTES: u64 = 500_000;
+const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const MAX_EMBED_CHARS: usize = 2000;
 /// How much a chunk's path and symbol count against its body.
 const HEAD_VECTOR_WEIGHT: f32 = 3.0;
@@ -34,8 +35,13 @@ fn walk(dir: &Path, repo: &Path, out: &mut Vec<String>) {
 }
 
 fn list_files(repo: &Path) -> Vec<String> {
-    let git = Command::new("git").arg("-C").arg(repo).args(["ls-files", "-z"]).output();
-    if let Ok(out) = git {
+    // A hung git (stale lock, dead network mount) must not hang quarry: give up and walk instead.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let dir = repo.to_path_buf();
+    std::thread::spawn(move || {
+        let _ = tx.send(Command::new("git").arg("-C").arg(dir).args(["ls-files", "-z"]).output());
+    });
+    if let Ok(Ok(out)) = rx.recv_timeout(GIT_TIMEOUT) {
         if out.status.success() {
             return String::from_utf8_lossy(&out.stdout)
                 .split('\0')
@@ -202,7 +208,7 @@ fn link_calls(chunks: &mut [ChunkEntry], calls: &[Vec<String>]) {
 
 pub fn run(repo: PathBuf) -> Result<(), String> {
     let repo = repo.canonicalize().map_err(|e| format!("no such folder: {}: {e}", repo.display()))?;
-    crate::emit(&build(&repo)?);
+    crate::out::emit(&build(&repo)?);
     Ok(())
 }
 

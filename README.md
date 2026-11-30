@@ -7,19 +7,18 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/code-quarry"><img alt="npm" src="https://img.shields.io/npm/v/code-quarry?color=d97706"></a>
-  <img alt="6 MB, one binary" src="https://img.shields.io/badge/binary-6%20MB-d97706">
   <img alt="no network" src="https://img.shields.io/badge/network-none-5c5248">
   <img alt="macOS, Linux, Windows" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-5c5248">
   <a href="https://github.com/bretperry/code-quarry/blob/dev/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5c5248"></a>
 </p>
 
-Your agent doesn't need to read 40 files to find the retry logic. It needs the retry logic. `quarry` digs it out: plain-English search over every function in your repo, from one 6 MB binary that never touches the network.
+Your agent doesn't need to read 40 files to find the retry logic. It needs the retry logic. `quarry` digs it out: plain-English search over every function in your repo, from one small binary that never touches the network.
 
-- **Saves tokens.** Your agent reads the five functions that matter, not the whole files around them.
-- **Blazing fast.** A search takes about 21 ms, model included. Indexing a whole repo takes about a second.
+- **Reads whole functions instead of whole files.** Your agent gets the five functions that matter, not the files around them.
+- **Fast.** A search takes about 21 ms, model included. Indexing a whole repo takes about a second.
 - **No MCP server, so no context tax.** MCP tools load their definitions into every session, used or not. quarry is a plain command: it costs one short line in your rules file and nothing else until your agent runs it.
 - **Nothing to run.** No Docker, no database, no model download, no API key.
-- **Keeps secrets out of its output.** Detected secrets are cut from everything quarry stores and prints, checked twice.
+- **Redacts detected secrets from its output.** Detected secrets are cut from everything quarry stores and prints, checked twice.
 - **Works with any AI agent.** One command adds the rule to `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor, Copilot, Cline, Windsurf, Kiro and Roo rules.
 
 ## Dig in
@@ -27,7 +26,7 @@ Your agent doesn't need to read 40 files to find the retry logic. It needs the r
 ```bash
 npm install -g code-quarry                         # prebuilt: macOS/Linux x64+arm64, Windows x64
 # or from source: cd rust && cargo install --path .
-cd ~/Dev/some-repo
+cd path/to/your-repo
 quarry setup                                       # tells your agents about quarry, builds .quarry/index
 quarry search "where do we retry failed requests"
 quarry search "auth" -k 10 --lines 40              # more results, shorter bodies
@@ -36,8 +35,9 @@ quarry search "auth" -k 10 --lines 40              # more results, shorter bodie
 What comes back, one block per result: score, `path:lines`, name, then the code itself.
 
 ```
---- 0.917 scripts/lock.mjs:212-212 stale (function)
-const stale = (held, now) => ...
+--- 0.917 src/retry.py:12-30 retry_request (function)
+def retry_request(call, attempts=3):
+    ...
 ```
 
 ## Hand it to your agent
@@ -97,7 +97,7 @@ Keep secrets out of source too; quarry is one layer of several.
 <details>
 <summary>Chunks, ranking, call links, the model</summary>
 
-- **Chunks:** tree-sitter splits each file by function. py, js, jsx, mjs, cjs, ts, mts, cts, tsx, go, rs, java. Only git-tracked files, or every file in a folder outside git. The comment block directly above a function is indexed with it, so a question can match the comment's words. Comments are read after redaction, feed only the hashed keywords and vectors, and are not printed.
+- **Chunks:** tree-sitter splits each file by function. py, js, jsx, mjs, cjs, ts, mts, cts, tsx, go, rs, java. Only git-tracked files, or every file in a folder outside git. Untracked files in a git repo are not indexed: `git add` them first. The comment block directly above a function is indexed with it, so a question can match the comment's words. Comments are read after redaction, feed only the hashed keywords and vectors, and are not printed.
 - **Ranking:** two rankers, combined by rank: BM25 keywords on stemmed identifier words (counted 1.5 times as much), and static word vectors weighted by how rare each token is in the repo. Then each function gains half its best caller's score, since the code that calls a function often says what it is for.
 - **Call links:** at index time, tree-sitter finds each call and links it to the function of that name: same file first, and skipped when more than 3 functions share the name. The index stores only the links, as chunk numbers. A call on a line that redaction changed is not linked.
 - **Model:** 27,628 tokens by 64 dimensions, stored as `i8`, compiled into the binary. Built from `BAAI/bge-small-en-v1.5` (MIT, notice in `rust/model/LICENSE`) by `tools/build_model.py`, with the model2vec recipe. No neural network runs at search time.
@@ -108,20 +108,7 @@ Keep secrets out of source too; quarry is one layer of several.
 
 ## Small on purpose
 
-<details>
-<summary>6 MB and 21 ms, against the old Postgres + ONNX build</summary>
-
-Measured 2026-11-02 on an 8-core Mac, on exports of two real repos (3,648 chunks together).
-
-| | Postgres + ONNX (0.1) | Embedded (0.2) |
-|---|---|---|
-| Binary | 42.5 MB | 6.1 MB |
-| Model | 64 MB, downloaded | inside the binary |
-| Database | pgvector in Docker: 656 MB image, 48.6 MB volume | none |
-| Index | in Postgres | 397 KB for 1,483 chunks |
-| Search, with model load | 230 ms before the database query | 21 ms, whole search |
-
-</details>
+The binary is a few MB with the model inside, so there is nothing to download, and a search takes about 21 ms with the model loaded (8-core Mac, two real repos, 2026-11-02). Index size scales with the repo: 397 KB for 1,483 chunks.
 
 ## Search quality: the cost of being small
 
@@ -130,7 +117,7 @@ Measured 2026-11-02 on an 8-core Mac, on exports of two real repos (3,648 chunks
 <details>
 <summary>30 hard queries and 728 leak-free ones, with dates</summary>
 
-30 plain-English queries with hand-picked answers, on the same two repos. Deliberately hard: they avoid the words in the code.
+30 plain-English queries with hand-picked answers, on two private repos. **Not reproducible:** the query set and repos aren't published, so these are the author's own measurements. Deliberately hard: they avoid the words in the code.
 
 | | Right answer in top 5 | Top result right | MRR |
 |---|---|---|---|

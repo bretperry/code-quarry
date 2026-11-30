@@ -2,6 +2,7 @@
 //! secret scanners don't flag this file.
 
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -131,6 +132,7 @@ fn sensitive_files_are_never_indexed() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_symlink_out_of_the_repo_is_not_followed() {
     let outside = Repo::new();
     outside.write("elsewhere.py", "def outside_marker():\n    return 1\n");
@@ -142,6 +144,7 @@ fn a_symlink_out_of_the_repo_is_not_followed() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_symlinked_parent_folder_is_not_followed() {
     let outside = Repo::new();
     outside.write("sub/elsewhere.py", "def outside_marker():\n    return 1\n");
@@ -184,6 +187,7 @@ fn a_secret_added_after_indexing_is_redacted_at_output() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_file_made_sensitive_after_indexing_is_withheld() {
     let repo = Repo::new();
     repo.write("a.py", "def fetch_report():\n    return 'body_marker'\n");
@@ -368,4 +372,20 @@ fn help_works_for_every_command_and_mistakes_point_to_it() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("quarry search \"retry logic\""));
     let version = String::from_utf8(repo.quarry(&["--version"]).stdout).unwrap();
     assert_eq!(version, format!("quarry {}\n", env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn a_stray_index_in_a_parent_folder_does_not_hijack_a_nested_repo() {
+    let outer = Repo::new();
+    outer.write("outer.py", "def outer_marker():\n    return 1\n");
+    outer.run(&["index", "."]);
+    let inner = Repo(outer.0.join("inner"));
+    fs::create_dir_all(&inner.0).unwrap();
+    inner.git_init();
+    inner.write("a.py", "def inner_marker():\n    return 1\n");
+    assert!(Command::new("git").args(["add", "."]).current_dir(&inner.0).status().unwrap().success());
+    let out = inner.search("inner marker");
+    assert!(out.contains("inner_marker"), "{out}");
+    assert!(!out.contains("outer_marker"), "{out}");
+    assert!(inner.0.join(".quarry/index").is_file());
 }

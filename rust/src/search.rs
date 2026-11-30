@@ -125,13 +125,13 @@ fn print_hit(root: &Path, index: &Index, c: &ChunkEntry, score: f32, max_lines: 
     match index::read_clean(root, path) {
         Ok(source) => match locate(index, c, path, &source) {
             Some((start, end)) => {
-                crate::emit(&format!("{}\n{}", header(&format!(":{start}-{end}")), body_of(&source.clean, start, end, max_lines)));
+                crate::out::emit(&format!("{}\n{}", header(&format!(":{start}-{end}")), body_of(&source.clean, start, end, max_lines)));
             }
-            None => crate::emit(&format!("{}\n[gone from the file since indexing. Run: quarry index .]\n", header(""))),
+            None => crate::out::emit(&format!("{}\n[gone from the file since indexing. Run: quarry index .]\n", header(""))),
         },
-        Err(Refused::Sensitive) => crate::emit(&format!("{}\n[withheld: sensitive file]\n", header(""))),
-        Err(Refused::Withheld) => crate::emit(&format!("{}\n[withheld: could not redact this file]\n", header(""))),
-        Err(Refused::Unreadable) => crate::emit(&format!("{}\n[file unreadable. Run: quarry index .]\n", header(""))),
+        Err(Refused::Sensitive) => crate::out::emit(&format!("{}\n[withheld: sensitive file]\n", header(""))),
+        Err(Refused::Withheld) => crate::out::emit(&format!("{}\n[withheld: could not redact this file]\n", header(""))),
+        Err(Refused::Unreadable) => crate::out::emit(&format!("{}\n[file unreadable. Run: quarry index .]\n", header(""))),
     }
 }
 
@@ -145,11 +145,12 @@ pub fn git_root(start: &Path) -> Option<PathBuf> {
 /// Finds the index for `start`, building it first when there is none in a git repo, or rebuilding
 /// it when files changed since. Notes go to stderr so stdout stays only results.
 fn fresh_index(start: &Path, refresh: bool) -> Result<(PathBuf, Index), String> {
-    let root = match store::find_root(start) {
+    let top = git_root(start);
+    let root = match store::find_root(start, top.as_deref()) {
         Some(root) => root,
         None => {
-            // Outside git there's no telling how big the folder is (it could be ~), so ask first.
-            let root = git_root(start).ok_or("Nothing indexed here, and it's not a git repo. Run: quarry index <folder>")?;
+            // Outside git there's no telling how big the folder is (it could be ~), so error and let the user pick a folder.
+            let root = top.ok_or("Nothing indexed here, and it's not a git repo. Run: quarry index <folder>")?;
             eprint!("quarry: no index yet, building one. {}", index::build(&root)?);
             return Ok((root.clone(), Index::load(&root)?));
         }
