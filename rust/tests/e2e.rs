@@ -1104,6 +1104,7 @@ fn every_known_leak_stays_hidden() {
             assert!(!r.err.contains(secret), "{path}: {secret} on stderr");
         }
     }
+}
 
 #[test]
 fn a_stray_index_in_a_parent_folder_does_not_hijack_a_nested_repo() {
