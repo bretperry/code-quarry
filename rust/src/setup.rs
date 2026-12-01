@@ -95,7 +95,7 @@ pub fn run(folder: PathBuf, yes: bool) -> Result<(), String> {
     let changes = plan(&repo, home().as_deref());
 
     if changes.is_empty() {
-        crate::emit(&format!("{}: agent rules already mention quarry.\n", repo.display()));
+        crate::out::emit(&format!("{}: agent rules already mention quarry.\n", repo.display()));
     } else {
         let mut text = format!("quarry setup, in {}:\n", repo.display());
         for (file, _, exists) in &changes {
@@ -103,14 +103,14 @@ pub fn run(folder: PathBuf, yes: bool) -> Result<(), String> {
         }
         text += "  build the index\n\nThe rule it adds:\n\n";
         text += &RULE.lines().map(|l| if l.is_empty() { "\n".to_string() } else { format!("  {l}\n") }).collect::<String>();
-        crate::emit(&text);
+        crate::out::emit(&text);
         if !yes {
             if !io::stdin().is_terminal() {
-                crate::emit("\nNothing written. Run `quarry setup --yes` to apply.\n");
+                crate::out::emit("\nNothing written. Run `quarry setup --yes` to apply.\n");
                 return Ok(());
             }
             if !confirmed() {
-                crate::emit("Nothing written.\n");
+                crate::out::emit("Nothing written.\n");
                 return Ok(());
             }
         }
@@ -122,7 +122,7 @@ pub fn run(folder: PathBuf, yes: bool) -> Result<(), String> {
             fs::write(&path, text).map_err(|e| format!("writing {}: {e}", path.display()))?;
         }
     }
-    crate::emit(&crate::index::build(&repo)?);
+    crate::out::emit(&crate::index::build(&repo)?);
     Ok(())
 }
 

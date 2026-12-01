@@ -184,7 +184,7 @@ pub fn run_env_keys(file: &str) -> Result<(), String> {
         return Err(format!("quarry: {} is a key file, not an env file", clean_name(file)));
     }
     let keys = env_keys(text);
-    crate::emit(&keys.iter().map(|k| format!("{k}\n")).collect::<String>());
+    crate::out::emit(&keys.iter().map(|k| format!("{k}\n")).collect::<String>());
     Ok(())
 }
 

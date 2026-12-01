@@ -6,7 +6,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
@@ -456,12 +455,9 @@ fn walk(start: &Path, root: &Path, skip_dot_dirs: bool, out: &mut Vec<String>) {
 
 /// Tracked and untracked-but-not-ignored files under `root`, if it is in a git repo.
 fn git_files(root: &Path) -> Option<Vec<String>> {
-    let out = Command::new("git").arg("-C").arg(root).args(["ls-files", "-co", "--exclude-standard", "-z"]).output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
+    let out = crate::git::run(root, &["ls-files", "-co", "--exclude-standard", "-z"]).ok()?;
     Some(
-        String::from_utf8_lossy(&out.stdout)
+        String::from_utf8_lossy(&out)
             .split('\0')
             .filter(|s| !s.is_empty())
             .map(|s| s.trim_end_matches('/').to_string())
@@ -703,7 +699,7 @@ pub fn run(args: Vec<String>) -> Result<i32, String> {
     }
     let out = render(&results, o.mode, context);
     if !out.is_empty() {
-        crate::emit(&out);
+        crate::out::emit(&out);
     }
     for note in notes(&sensitive, &failed, &not_text, &submodules, redacted) {
         eprintln!("{note}");

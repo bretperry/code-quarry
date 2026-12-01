@@ -3,6 +3,9 @@ name = "code-quarry"
 version = "0.4.0"
 edition = "2024"
 license = "MIT"
+description = "Plain-English search over every function in your repo, from one small binary that never touches the network"
+repository = "https://github.com/bretperry/code-quarry"
+rust-version = "1.85"
 
 [[bin]]
 name = "quarry"

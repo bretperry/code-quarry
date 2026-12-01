@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::chunk::{self, first_chars};
 use crate::store::{ChunkEntry, FileEntry, Index, KINDS};
@@ -33,20 +32,18 @@ fn walk(dir: &Path, repo: &Path, out: &mut Vec<String>) {
     }
 }
 
-fn list_files(repo: &Path) -> Vec<String> {
-    let git = Command::new("git").arg("-C").arg(repo).args(["ls-files", "-z"]).output();
-    if let Ok(out) = git
-        && out.status.success()
-    {
-        return String::from_utf8_lossy(&out.stdout)
-            .split('\0')
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .collect();
+/// Tracked files in a git repo, or every file in a folder outside git. A git that hangs is an
+/// error: walking instead would index untracked and ignored files.
+fn list_files(repo: &Path) -> Result<Vec<String>, String> {
+    match crate::git::run(repo, &["ls-files", "-z"]) {
+        Ok(out) => Ok(String::from_utf8_lossy(&out).split('\0').filter(|s| !s.is_empty()).map(String::from).collect()),
+        Err(crate::git::Failed::TimedOut) => Err("git ls-files timed out. Check for a stale .git/index.lock or a slow disk, then retry.".into()),
+        Err(_) => {
+            let mut out = Vec::new();
+            walk(repo, repo, &mut out);
+            Ok(out)
+        }
     }
-    let mut out = Vec::new();
-    walk(repo, repo, &mut out);
-    out
 }
 
 pub fn fnv64(bytes: &[u8]) -> u64 {
@@ -238,20 +235,20 @@ fn link_calls(chunks: &mut [ChunkEntry], calls: &[Vec<String>]) {
 
 pub fn run(repo: PathBuf) -> Result<(), String> {
     let repo = repo.canonicalize().map_err(|e| format!("no such folder: {}: {e}", repo.display()))?;
-    crate::emit(&build(&repo)?);
+    crate::out::emit(&build(&repo)?);
     Ok(())
 }
 
 /// True when a file the index would read changed after the index was written, or an indexed file
 /// is gone. Only stats files, so it costs milliseconds next to a rebuild's second.
-pub fn is_stale(repo: &Path, index: &Index) -> bool {
-    let Ok(built) = fs::metadata(store::index_path(repo)).and_then(|m| m.modified()) else { return true };
-    let changed = list_files(repo).iter().any(|rel| {
+pub fn is_stale(repo: &Path, index: &Index) -> Result<bool, String> {
+    let Ok(built) = fs::metadata(store::index_path(repo)).and_then(|m| m.modified()) else { return Ok(true) };
+    let changed = list_files(repo)?.iter().any(|rel| {
         !redact::is_sensitive_path(rel)
             && Path::new(rel).extension().and_then(|e| e.to_str()).and_then(chunk::lang_for).is_some()
             && fs::symlink_metadata(repo.join(rel)).and_then(|m| m.modified()).is_ok_and(|t| t > built)
     });
-    changed || index.files.iter().any(|f| !repo.join(&f.path).exists())
+    Ok(changed || index.files.iter().any(|f| !repo.join(&f.path).exists()))
 }
 
 /// Builds and saves the index for `repo` (already canonical) and returns a one-line summary.
@@ -263,7 +260,7 @@ pub fn build(repo: &Path) -> Result<String, String> {
     let mut doc_freq = vec![0u32; model.vocab_size()];
     let (mut sensitive, mut withheld) = (0, 0);
 
-    for rel in list_files(&repo) {
+    for rel in list_files(&repo)? {
         let path = Path::new(&rel);
         if redact::is_sensitive_path(&rel) {
             sensitive += 1;
