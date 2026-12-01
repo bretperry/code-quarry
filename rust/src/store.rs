@@ -45,9 +45,14 @@ pub fn index_path(root: &Path) -> PathBuf {
     root.join(DIR).join(FILE)
 }
 
-/// Nearest folder at or above `start` that has an index.
-pub fn find_root(start: &Path) -> Option<PathBuf> {
-    start.ancestors().find(|p| index_path(p).is_file()).map(Path::to_path_buf)
+/// Nearest folder at or above `start` that has an index. Inside a git repo the search stops at
+/// the repo's top, so a stray index in a parent folder (say `~`) can't take over a nested repo.
+pub fn find_root(start: &Path, git_top: Option<&Path>) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .take_while(|p| git_top.is_none_or(|top| p.starts_with(top)))
+        .find(|p| index_path(p).is_file())
+        .map(Path::to_path_buf)
 }
 
 fn stamp() -> [u32; 3] {
@@ -97,9 +102,15 @@ impl Index {
         }
         out.extend(self.vectors.iter().map(|v| *v as u8));
 
+        remove_stale_temps(&dir);
         let tmp = dir.join(format!("{FILE}.tmp.{}", std::process::id()));
-        fs::write(&tmp, &out).map_err(|e| format!("writing {}: {e}", tmp.display()))?;
-        fs::rename(&tmp, &path).map_err(|e| format!("replacing {}: {e}", path.display()))
+        // A leftover with a reused pid would keep its old mode, or be a planted symlink.
+        let _ = fs::remove_file(&tmp);
+        write_private(&tmp, &out).map_err(|e| format!("writing {}: {e}", tmp.display()))?;
+        fs::rename(&tmp, &path).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            format!("replacing {}: {e}", path.display())
+        })
     }
 
     /// Reads an index. Any mismatch in version, redactor, model, or shape is an error: vectors
@@ -135,6 +146,30 @@ impl Index {
         let vectors = r.take(n_chunks.checked_mul(embed::DIMS)?)?.iter().map(|b| *b as i8).collect();
         (r.at == bytes.len()).then_some(Index { files, chunks, vectors, weights })
     }
+}
+
+/// Deletes `index.tmp.<pid>` files a crashed run left behind. Recent ones may belong to a run
+/// still writing, so only those over an hour old go.
+fn remove_stale_temps(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    let old = std::time::Duration::from_secs(3600);
+    for e in entries.flatten() {
+        let is_tmp = e.file_name().to_string_lossy().starts_with(&format!("{FILE}.tmp."));
+        let aged = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > old);
+        if is_tmp && aged {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Writes a new file readable by its owner only (0600 on unix).
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+    opts.open(path)?.write_all(bytes)
 }
 
 fn put_u32(out: &mut Vec<u8>, n: u32) {

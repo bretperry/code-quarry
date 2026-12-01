@@ -1,30 +1,19 @@
 mod chunk;
 mod embed;
+mod git;
 mod help;
 mod index;
+mod out;
 mod redact;
 mod search;
 mod setup;
 mod store;
 mod terms;
 
-use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-
-/// Writes to stdout. A reader that stopped early (`| head`) is normal, so that ends the run with
-/// success; `println!` would panic there.
-pub fn emit(text: &str) {
-    let mut out = io::stdout().lock();
-    if let Err(e) = out.write_all(text.as_bytes()).and_then(|()| out.flush()) {
-        if e.kind() == io::ErrorKind::BrokenPipe {
-            std::process::exit(0);
-        }
-        eprintln!("quarry: writing output: {e}");
-        std::process::exit(1);
-    }
-}
+use out::emit;
 
 /// A usage mistake: what went wrong, then where to read more.
 fn misuse(what: &str, command: &str) -> String {

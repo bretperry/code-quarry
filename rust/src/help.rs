@@ -53,7 +53,7 @@ a file changed (about a second). Only git-tracked files are searched.
 Examples
   quarry search \"where do we parse dates\"
   quarry search \"auth middleware\" -k 10 --lines 20
-  quarry search \"retry logic\" --repo ~/Dev/api
+  quarry search \"retry logic\" --repo ../other-repo
 ";
 
 pub const SETUP: &str = "quarry setup [folder] [--yes]
