@@ -34,6 +34,15 @@
   code { font-family: ui-monospace, Menlo, monospace; font-size: .92em; }
   .says { color: var(--muted); font-size: .95rem; margin-top: -.4rem; }
   .copy { position: absolute; top: 6px; right: 6px; font: 12px system-ui; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); color: var(--muted); cursor: pointer; }
+  .copy { user-select: none; -webkit-user-select: none; }
+  .aside { margin: 1.6rem 0 1.6rem 1.2rem; border-left: 2px solid var(--rule); padding-left: 1rem; color: var(--muted); font-size: 16px; line-height: 1.55; }
+  .aside > summary { cursor: pointer; list-style: none; font: 600 12px/1.4 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+  .aside > summary::-webkit-details-marker { display: none; }
+  .aside > summary::before { content: "+ "; }
+  .aside[open] > summary::before { content: "– "; }
+  .aside .why { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: .85; }
+  .aside pre { background: transparent; border: 1px dashed var(--rule); font-size: 14px; }
+  .aside[open] > summary { margin-bottom: .6rem; }
   .jump { display: inline-block; margin-top: .4rem; }
 
   .lab { margin: 4rem 0 2rem; position: relative; border: 1.5px solid var(--paper-edge); border-radius: 4px; color: var(--paper-ink);
@@ -76,11 +85,14 @@
   <p class="says">The same command works on macOS (Apple silicon and Intel), Linux (Intel/AMD and ARM, including WSL) and Windows (64-bit Intel/AMD). npm picks the right build for your machine.</p>
   <p>Check it worked:</p>
   <pre><code>quarry version</code></pre>
-  <p class="says">Prints <code>quarry 0.4.0</code> (or whatever you installed). <code>quarry grep</code> needs 0.4.0 or newer. If yours is older, update (see the end), or build from source:</p>
-  <pre><code>git clone https://github.com/bretperry/code-quarry
+  <p class="says">Prints <code>quarry 0.4.0</code> (or whatever you installed).</p>
+  <details class="aside">
+    <summary>Plan B: build from source <span class="why">· only if the install above fails, or <code>quarry grep</code> says "no command" (it needs 0.4.0+)</span></summary>
+    <pre><code>git clone https://github.com/bretperry/code-quarry
 cd code-quarry/rust
 cargo install --path .</code></pre>
-  <p class="says">Needs Rust 1.85 or newer. Puts <code>quarry</code> in <code>~/.cargo/bin</code>.</p>
+    <p>Needs Rust 1.85 or newer. Puts <code>quarry</code> in <code>~/.cargo/bin</code>.</p>
+  </details>
 
   <h2>Set up a project</h2>
   <p>Go into a code project that uses git and run setup once:</p>
@@ -93,9 +105,12 @@ quarry setup</code></pre>
   build the index
 ...
 some-repo: 2 files, 2 chunks, 27 KB. Skipped 2 sensitive, withheld 0.</code></pre>
-  <p>"Chunks" are functions. "Skipped 2 sensitive" are files like <code>.env</code> that quarry will not read (more on that below). Run setup again and nothing changes:</p>
-  <pre><code>quarry setup --yes</code></pre>
-  <p class="says">Prints <code>agent rules already mention quarry.</code> and rebuilds the index.</p>
+  <p>"Chunks" are functions. "Skipped 2 sensitive" are files like <code>.env</code> that quarry will not read (more on that below).</p>
+  <details class="aside">
+    <summary>Running setup twice <span class="why">· if you are unsure it is safe</span></summary>
+    <pre><code>quarry setup --yes</code></pre>
+    <p>Prints <code>agent rules already mention quarry.</code> and rebuilds the index. Nothing else changes.</p>
+  </details>
 
   <h2>Ask a question</h2>
   <pre><code>quarry search "where do we retry failed requests"</code></pre>
@@ -123,9 +138,11 @@ def retry_request(call, attempts=3):
   <pre><code>quarry search "charge a customer" -k 2 --lines 3</code></pre>
   <p class="says"><code>-k 2</code> asks for 2 results (the default is 5). <code>--lines 3</code> shows at most 3 lines of each, then adds a line like <code>... [6 more lines, to line 10]</code>.</p>
 
-  <h3>Search another folder</h3>
-  <pre><code>quarry search "retry" --repo ../other-repo</code></pre>
-  <p class="says">Searches that folder instead of the one you are in. Inside a repo you can run <code>search</code> from any subfolder.</p>
+  <details class="aside">
+    <summary>Search another folder <span class="why">· when the repo is not your current directory</span></summary>
+    <pre><code>quarry search "retry" --repo ../other-repo</code></pre>
+    <p>Searches that folder instead. Inside a repo you can run <code>search</code> from any subfolder.</p>
+  </details>
 
   <h3>Not in the top 5? Rephrase once, then grep</h3>
   <p>Search matches meaning, so it can miss. Ask again with the words your code uses (<code>retry_request</code> counts for more than "try again"). If that fails, look for the exact text:</p>
@@ -138,14 +155,15 @@ src/pay.py-4-    # Send a charge to the payment provider.
 src/pay.py:5:    return client.post("/charge", amount, key=STRIPE_KEY)</code></pre>
 
   <h2>Find exact text: <code>quarry grep</code></h2>
-  <h3>Why not just use regular grep?</h3>
-  <p>Regular <code>grep</code> (or <code>rg</code>) prints whatever is in the file, including keys, tokens and passwords. When your AI agent runs it, those secrets land in the model's context, and from there in logs and transcripts. <code>quarry grep</code> prints the same matching lines with detected secrets replaced by <code>[REDACTED]</code>, and it skips files like <code>.env</code> entirely.</p>
-  <ul>
-    <li><b>Use <code>quarry grep</code> when</b> an agent or script does the searching, when the repo holds real credentials, or when <code>quarry search</code> missed and you know the exact text.</li>
-    <li><b>Use <code>quarry search</code> instead when</b> you only know what the code does, not what it says.</li>
-    <li><b>Regular grep is fine when</b> you search alone, on your own screen, in a repo with no secrets, or you need a feature quarry lacks (<code>-v</code>, <code>-o</code>, lookaround).</li>
-    <li><b>The trade:</b> a line with a hidden secret cannot be matched on the hidden part. That is the point, but it means grep will not find a key's value.</li>
-  </ul>
+  <p>Why not regular <code>grep</code>? It prints whatever is in the file, keys and passwords included. When your AI agent runs it, those secrets land in the model's context and in logs. <code>quarry grep</code> prints the same lines with secrets hidden. Use it when an agent does the searching, or when <code>quarry search</code> missed and you know the exact text.</p>
+  <details class="aside">
+    <summary>Quarry grep or regular grep? <span class="why">· the trade-offs, if you are weighing it</span></summary>
+    <ul>
+      <li><b>Use <code>quarry search</code> instead</b> when you only know what the code does, not what it says.</li>
+      <li><b>Regular grep is fine</b> when you search alone, on your own screen, in a repo with no secrets, or you need a feature quarry lacks (<code>-v</code>, <code>-o</code>, lookaround).</li>
+      <li><b>The trade:</b> a line with a hidden secret cannot be matched on the hidden part. That is the point, but grep will not find a key's value.</li>
+    </ul>
+  </details>
   <p>It needs no index and reads your files as they are right now. The pattern is a regular expression (a pattern language; plain words work as they are). Each result below came from a small test repo.</p>
   <pre><code>quarry grep -i todo</code></pre>
   <p class="says">Ignores case. Prints <code>docs/notes.md:1:# TODO write docs</code>. On stderr it also names the files it withheld (see "What quarry will not show").</p>
@@ -153,21 +171,27 @@ src/pay.py:5:    return client.post("/charge", amount, key=STRIPE_KEY)</code></p
   <p class="says"><code>-F</code> means plain text, not a pattern. <code>-l</code> prints only the paths that match: <code>src/retry.py</code>.</p>
   <pre><code>quarry grep -c "def "</code></pre>
   <p class="says"><code>-c</code> prints a count per matching file: <code>src/pay.py:1</code>, <code>src/retry.py:1</code>.</p>
-  <pre><code>quarry grep -n "def" -g "*.py" -g "!pay*"</code></pre>
-  <p class="says"><code>-g</code> limits which paths are searched; a leading <code>!</code> leaves some out. Here only <code>src/retry.py:2:def retry_request(call, attempts=3):</code> comes back.</p>
-  <p>Other flags: <code>-w</code> whole words, <code>-A</code>/<code>-B</code>/<code>-C</code> lines of context, <code>-m n</code> stop after n matches per file, <code>--no-ignore</code> also search git-ignored files, <code>--repo dir</code> another folder.</p>
-  <p><b>Exit codes</b>, so scripts can tell: <code>0</code> found something, <code>1</code> found nothing, <code>2</code> error (for example a pattern with lookaround, which quarry does not support).</p>
+  <details class="aside">
+    <summary>More grep options and exit codes <span class="why">· for filtering, context, and scripts</span></summary>
+    <pre><code>quarry grep -n "def" -g "*.py" -g "!pay*"</code></pre>
+    <p><code>-g</code> limits which paths are searched; a leading <code>!</code> leaves some out. Here only <code>src/retry.py:2:def retry_request(call, attempts=3):</code> comes back.</p>
+    <p>Other flags: <code>-w</code> whole words, <code>-A</code>/<code>-B</code>/<code>-C</code> lines of context, <code>-m n</code> stop after n matches per file, <code>--no-ignore</code> also search git-ignored files, <code>--repo dir</code> another folder.</p>
+    <p><b>Exit codes:</b> <code>0</code> found something, <code>1</code> found nothing, <code>2</code> error (for example a pattern with lookaround, which quarry does not support).</p>
+  </details>
 
   <h2>What quarry will not show</h2>
   <p>Files that usually hold secrets are never read: <code>.env</code> files, keys (<code>*.pem</code>, <code>*.key</code>), anything with <code>secret</code>, <code>password</code> or <code>credential</code> in its name, and folders like <code>.ssh</code> and <code>.aws</code>. quarry says so on stderr:</p>
   <pre><code>quarry: withheld 2 files (sensitive: .env, src/secrets_manager.py)
 quarry: 1 file had redactions; matches inside it can't show</code></pre>
   <p class="says">Yes, even a real code file named <code>secrets_manager.py</code> is skipped. Rename it if you need it searchable.</p>
-  <p>Two small helpers for tools and scripts:</p>
-  <pre><code>quarry env-keys .env</code></pre>
-  <p class="says">Prints the names in a <code>.env</code> file, one per line (<code>DB_URL</code>, <code>API_TOKEN</code>), and never a value.</p>
-  <pre><code>quarry sensitive-list --json</code></pre>
-  <p class="says">Prints, as one line of JSON, the short list of files that tools should never open raw. Useful for your agent's permission rules.</p>
+  <details class="aside">
+    <summary>Helpers for tools and scripts <span class="why">· if you write agent guards or hooks</span></summary>
+    <pre><code>quarry env-keys .env</code></pre>
+    <p>Prints the names in a <code>.env</code> file, one per line (<code>DB_URL</code>, <code>API_TOKEN</code>), and never a value.</p>
+    <pre><code>quarry sensitive-list --json</code></pre>
+    <p>Prints, as one line of JSON, the short list of files that tools should never open raw. Useful for your agent's permission rules.</p>
+  </details>
+
   <p>Languages: <code>search</code> splits Python, JavaScript, TypeScript, Go, Rust and Java files into functions. Other files are not searchable by meaning (<code>grep</code> still reads them). Only files git tracks are indexed, so <code>git add</code> a new file before you expect to find it.</p>
 
   <h2>Let your agent use it</h2>
@@ -190,9 +214,17 @@ quarry: 1 file had redactions; matches inside it can't show</code></pre>
 
   <h2>Update and remove</h2>
   <pre><code>npm install -g code-quarry@latest</code></pre>
-  <p class="says">Updates to the newest release. An index made by another version is refused, so run <code>quarry index .</code> if search tells you to.</p>
+  <p class="says">Updates to the newest release.</p>
   <pre><code>npm uninstall -g code-quarry</code></pre>
-  <p class="says">Removes the program and leaves your projects alone. To clean a project, delete its <code>.quarry/</code> folder and remove the "Code search" section that setup added to <code>AGENTS.md</code> and the other rules files. quarry deletes nothing itself. If you built from source: <code>cargo uninstall code-quarry</code>.</p>
+  <p class="says">Removes the program and leaves your projects alone.</p>
+  <details class="aside">
+    <summary>Cleaning up and other cases <span class="why">· after uninstalling, after a source build, or if search refuses an index</span></summary>
+    <ul>
+      <li>To clean a project, delete its <code>.quarry/</code> folder and remove the "Code search" section that setup added to <code>AGENTS.md</code> and the other rules files. quarry deletes nothing itself.</li>
+      <li>Built from source? Remove it with <code>cargo uninstall code-quarry</code>.</li>
+      <li>An index made by another version is refused. Run <code>quarry index .</code> if search tells you to.</li>
+    </ul>
+  </details>
 
   <h2>Where next</h2>
   <p>Curious how it ranks, how fast it is, how well it finds things, or how it keeps secrets out of its output? That is all in the lab notes box below. You do not need it to use quarry.</p>
