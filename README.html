@@ -138,6 +138,14 @@ src/pay.py-4-    # Send a charge to the payment provider.
 src/pay.py:5:    return client.post("/charge", amount, key=STRIPE_KEY)</code></pre>
 
   <h2>Find exact text: <code>quarry grep</code></h2>
+  <h3>Why not just use regular grep?</h3>
+  <p>Regular <code>grep</code> (or <code>rg</code>) prints whatever is in the file, including keys, tokens and passwords. When your AI agent runs it, those secrets land in the model's context, and from there in logs and transcripts. <code>quarry grep</code> prints the same matching lines with detected secrets replaced by <code>[REDACTED]</code>, and it skips files like <code>.env</code> entirely.</p>
+  <ul>
+    <li><b>Use <code>quarry grep</code> when</b> an agent or script does the searching, when the repo holds real credentials, or when <code>quarry search</code> missed and you know the exact text.</li>
+    <li><b>Use <code>quarry search</code> instead when</b> you only know what the code does, not what it says.</li>
+    <li><b>Regular grep is fine when</b> you search alone, on your own screen, in a repo with no secrets, or you need a feature quarry lacks (<code>-v</code>, <code>-o</code>, lookaround).</li>
+    <li><b>The trade:</b> a line with a hidden secret cannot be matched on the hidden part. That is the point, but it means grep will not find a key's value.</li>
+  </ul>
   <p>It needs no index and reads your files as they are right now. The pattern is a regular expression (a pattern language; plain words work as they are). Each result below came from a small test repo.</p>
   <pre><code>quarry grep -i todo</code></pre>
   <p class="says">Ignores case. Prints <code>docs/notes.md:1:# TODO write docs</code>. On stderr it also names the files it withheld (see "What quarry will not show").</p>
