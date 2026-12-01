@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>quarry</title>
+<meta name="description" content="Ask your codebase a question in plain English and get back the functions that answer it.">
+<style>
+  :root {
+    --bg: #fbfaf7; --ink: #23221f; --muted: #6b6860; --accent: #b45309; --code-bg: #f1eee7; --rule: #e4e0d6;
+    --paper: #f3efdc; --paper-line: #dcd5b2; --paper-ink: #2c2a1e; --paper-accent: #1f5f4a; --paper-edge: #8c8660; --bar: #1f5f4a; --bar-dim: #a9a272;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17181a; --ink: #e8e6e0; --muted: #9a978e; --accent: #f0a45a; --code-bg: #232427; --rule: #2d2f33;
+      --paper: #26261b; --paper-line: #35351f; --paper-ink: #e6e3c6; --paper-accent: #7fd0aa; --paper-edge: #6f6b4a; --bar: #7fd0aa; --bar-dim: #6f6b4a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17181a; --ink: #e8e6e0; --muted: #9a978e; --accent: #f0a45a; --code-bg: #232427; --rule: #2d2f33;
+    --paper: #26261b; --paper-line: #35351f; --paper-ink: #e6e3c6; --paper-accent: #7fd0aa; --paper-edge: #6f6b4a; --bar: #7fd0aa; --bar-dim: #6f6b4a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.65 Georgia, "Iowan Old Style", serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 4rem 16px; }
+  h1 { font-size: 2.8rem; line-height: 1.1; margin: 0 0 .4rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.5rem; margin: 3rem 0 .6rem; }
+  h3 { font-size: 1.1rem; margin: 1.8rem 0 .4rem; }
+  pre code { white-space: pre; }
+  .tagline { color: var(--muted); font-size: 1.2rem; margin: 0 0 2rem; }
+  a { color: var(--accent); }
+  ul { padding-left: 1.2rem; } li { margin: .35rem 0; }
+  pre { position: relative; background: var(--code-bg); border-radius: 8px; padding: 1rem; overflow-x: auto; font: 15px/1.5 ui-monospace, Menlo, monospace; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: .92em; }
+  .says { color: var(--muted); font-size: .95rem; margin-top: -.4rem; }
+  .copy { position: absolute; top: 6px; right: 6px; font: 12px system-ui; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); color: var(--muted); cursor: pointer; }
+  .jump { display: inline-block; margin-top: .4rem; }
+
+  .lab { margin: 4rem 0 2rem; position: relative; border: 1.5px solid var(--paper-edge); border-radius: 4px; color: var(--paper-ink);
+    background-color: var(--paper);
+    background-image: linear-gradient(var(--paper-line) 1px, transparent 1px), linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+    background-size: 24px 24px; font: 15px/1.6 ui-monospace, Menlo, monospace; box-shadow: 4px 4px 0 var(--paper-edge); }
+  .lab > summary { cursor: pointer; padding: 1rem 1.2rem; list-style: none; background: var(--paper); }
+  .lab[open] > summary { border-bottom: 1.5px dashed var(--paper-edge); }
+  .lab > summary::-webkit-details-marker { display: none; }
+  .lab .tab { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--paper-accent); }
+  .lab .tab::before { content: "▸ "; } .lab[open] .tab::before { content: "▾ "; }
+  .lab .skip { display: block; font-size: 13px; opacity: .85; margin-top: .2rem; }
+  .lab .body { padding: 1rem 1.2rem 1.4rem; background: color-mix(in srgb, var(--paper) 88%, transparent); }
+  .lab h3 { margin: 1.8rem 0 .4rem; color: var(--paper-accent); text-transform: uppercase; font-size: 14px; letter-spacing: .06em; }
+  .lab p { margin: .5rem 0; } .lab ul { padding-left: 1.1rem; }
+  .lab code { font-size: 13px; }
+  .lab .scroll { overflow-x: auto; }
+  .lab table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 30rem; }
+  .lab th, .lab td { border: 1px solid var(--paper-edge); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .lab .warn { border-left: 4px solid var(--paper-accent); padding: .2rem .8rem; margin: .8rem 0; }
+  .lab .meta { font-size: 12.5px; opacity: .85; }
+  .lab pre { background: transparent; border: 1px solid var(--paper-edge); border-radius: 2px; font-size: 13px; }
+  .lab svg { width: 100%; height: auto; display: block; }
+  .lab svg text { fill: var(--paper-ink); font: 12px ui-monospace, Menlo, monospace; }
+  footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 3rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>quarry</h1>
+  <p class="tagline">Ask your codebase a question in plain English. Get back the functions that answer it.</p>
+
+  <h2>What it is</h2>
+  <p>Say your AI coding agent needs to find where your project retries failed requests. Without help, it opens dozens of files and reads them top to bottom. That is slow, and it costs a lot of tokens (the units AI models charge by).</p>
+  <p><code>quarry</code> is a small command-line tool that does the looking for you. You ask a question, and it hands back the five functions most likely to answer it, with their file names and line numbers. When you know the exact words instead, <code>quarry grep</code> finds them the way <code>grep</code> does. Both cut secrets out of what they print. It is one small program. It never uses the network, and it needs no database, no Docker and no API key.</p>
+
+  <h2>Install</h2>
+  <p>You need <a href="https://nodejs.org">Node.js</a> 18 or newer (it only fetches the program), or the Rust toolchain if you build from source.</p>
+  <pre><code>npm install -g code-quarry</code></pre>
+  <p class="says">The same command works on macOS (Apple silicon and Intel), Linux (Intel/AMD and ARM, including WSL) and Windows (64-bit Intel/AMD). npm picks the right build for your machine.</p>
+  <p>Check it worked:</p>
+  <pre><code>quarry version</code></pre>
+  <p class="says">Prints <code>quarry 0.4.0</code> (or whatever you installed). <code>quarry grep</code> needs 0.4.0 or newer. If yours is older, update (see the end), or build from source:</p>
+  <pre><code>git clone https://github.com/bretperry/code-quarry
+cd code-quarry/rust
+cargo install --path .</code></pre>
+  <p class="says">Needs Rust 1.85 or newer. Puts <code>quarry</code> in <code>~/.cargo/bin</code>.</p>
+
+  <h2>Set up a project</h2>
+  <p>Go into a code project that uses git and run setup once:</p>
+  <pre><code>cd ~/Dev/some-repo
+quarry setup</code></pre>
+  <p class="says">Shows what it will write, asks first, then builds a small index in <code>.quarry/</code> (a list of your functions it can search quickly). Add <code>--yes</code> to skip the question. In our test repo it printed:</p>
+  <pre><code>quarry setup, in /Users/you/some-repo:
+  create AGENTS.md
+  create CLAUDE.md
+  build the index
+...
+some-repo: 2 files, 2 chunks, 27 KB. Skipped 2 sensitive, withheld 0.</code></pre>
+  <p>"Chunks" are functions. "Skipped 2 sensitive" are files like <code>.env</code> that quarry will not read (more on that below). Run setup again and nothing changes:</p>
+  <pre><code>quarry setup --yes</code></pre>
+  <p class="says">Prints <code>agent rules already mention quarry.</code> and rebuilds the index.</p>
+
+  <h2>Ask a question</h2>
+  <pre><code>quarry search "where do we retry failed requests"</code></pre>
+  <p class="says">Prints the best matches first, each as a header line and then the code.</p>
+  <pre><code>--- 0.667 src/retry.py:2-10 retry_request (function)
+def retry_request(call, attempts=3):
+    delay = 1
+    for i in range(attempts):
+        try:
+            return call()
+        except IOError:
+            sleep(delay)
+            delay *= 2
+    raise RuntimeError("gave up")</code></pre>
+
+  <h3>How to read a result</h3>
+  <ul>
+    <li><b>The number</b> (<code>0.667</code>) is a score from 0 to 1. Higher is a closer match. Compare scores within one search; do not treat 0.6 as "bad". In a small project most scores sit close together.</li>
+    <li><b><code>src/retry.py:2-10</code></b> is the file, then the first and last line of the function.</li>
+    <li><b><code>retry_request (function)</code></b> is its name and kind.</li>
+    <li><b><code>[REDACTED]</code></b> in the code means quarry hid something that looked like a secret.</li>
+  </ul>
+
+  <h3>More results, shorter code</h3>
+  <pre><code>quarry search "charge a customer" -k 2 --lines 3</code></pre>
+  <p class="says"><code>-k 2</code> asks for 2 results (the default is 5). <code>--lines 3</code> shows at most 3 lines of each, then adds a line like <code>... [6 more lines, to line 10]</code>.</p>
+
+  <h3>Search another folder</h3>
+  <pre><code>quarry search "retry" --repo ../other-repo</code></pre>
+  <p class="says">Searches that folder instead of the one you are in. Inside a repo you can run <code>search</code> from any subfolder.</p>
+
+  <h3>Not in the top 5? Rephrase once, then grep</h3>
+  <p>Search matches meaning, so it can miss. Ask again with the words your code uses (<code>retry_request</code> counts for more than "try again"). If that fails, look for the exact text:</p>
+  <pre><code>quarry grep -n "STRIPE_KEY" -C1</code></pre>
+  <p class="says">Prints every matching line as <code>path:line:text</code>, and <code>-C1</code> adds one line around each. The secret itself is hidden:</p>
+  <pre><code>src/pay.py:1:STRIPE_KEY = "[REDACTED]"
+src/pay.py-2-
+--
+src/pay.py-4-    # Send a charge to the payment provider.
+src/pay.py:5:    return client.post("/charge", amount, key=STRIPE_KEY)</code></pre>
+
+  <h2>Find exact text: <code>quarry grep</code></h2>
+  <p>It needs no index and reads your files as they are right now. The pattern is a regular expression (a pattern language; plain words work as they are). Each result below came from a small test repo.</p>
+  <pre><code>quarry grep -i todo</code></pre>
+  <p class="says">Ignores case. Prints <code>docs/notes.md:1:# TODO write docs</code>. On stderr it also names the files it withheld (see "What quarry will not show").</p>
+  <pre><code>quarry grep -lF "retry"</code></pre>
+  <p class="says"><code>-F</code> means plain text, not a pattern. <code>-l</code> prints only the paths that match: <code>src/retry.py</code>.</p>
+  <pre><code>quarry grep -c "def "</code></pre>
+  <p class="says"><code>-c</code> prints a count per matching file: <code>src/pay.py:1</code>, <code>src/retry.py:1</code>.</p>
+  <pre><code>quarry grep -n "def" -g "*.py" -g "!pay*"</code></pre>
+  <p class="says"><code>-g</code> limits which paths are searched; a leading <code>!</code> leaves some out. Here only <code>src/retry.py:2:def retry_request(call, attempts=3):</code> comes back.</p>
+  <p>Other flags: <code>-w</code> whole words, <code>-A</code>/<code>-B</code>/<code>-C</code> lines of context, <code>-m n</code> stop after n matches per file, <code>--no-ignore</code> also search git-ignored files, <code>--repo dir</code> another folder.</p>
+  <p><b>Exit codes</b>, so scripts can tell: <code>0</code> found something, <code>1</code> found nothing, <code>2</code> error (for example a pattern with lookaround, which quarry does not support).</p>
+
+  <h2>What quarry will not show</h2>
+  <p>Files that usually hold secrets are never read: <code>.env</code> files, keys (<code>*.pem</code>, <code>*.key</code>), anything with <code>secret</code>, <code>password</code> or <code>credential</code> in its name, and folders like <code>.ssh</code> and <code>.aws</code>. quarry says so on stderr:</p>
+  <pre><code>quarry: withheld 2 files (sensitive: .env, src/secrets_manager.py)
+quarry: 1 file had redactions; matches inside it can't show</code></pre>
+  <p class="says">Yes, even a real code file named <code>secrets_manager.py</code> is skipped. Rename it if you need it searchable.</p>
+  <p>Two small helpers for tools and scripts:</p>
+  <pre><code>quarry env-keys .env</code></pre>
+  <p class="says">Prints the names in a <code>.env</code> file, one per line (<code>DB_URL</code>, <code>API_TOKEN</code>), and never a value.</p>
+  <pre><code>quarry sensitive-list --json</code></pre>
+  <p class="says">Prints, as one line of JSON, the short list of files that tools should never open raw. Useful for your agent's permission rules.</p>
+  <p>Languages: <code>search</code> splits Python, JavaScript, TypeScript, Go, Rust and Java files into functions. Other files are not searchable by meaning (<code>grep</code> still reads them). Only files git tracks are indexed, so <code>git add</code> a new file before you expect to find it.</p>
+
+  <h2>Let your agent use it</h2>
+  <p><code>quarry setup</code> already did this. It added one short rule to <code>AGENTS.md</code> and to each agent's own rules file that applies (<code>CLAUDE.md</code>, <code>GEMINI.md</code>, Cursor, Copilot, Cline, Windsurf, Kiro, Roo). The rule tells the agent to run <code>quarry search</code> before it greps or reads many files, and <code>quarry grep</code> instead of <code>grep</code>.</p>
+  <ul>
+    <li>Your existing rules stay as they are. The quarry rule goes at the end, once.</li>
+    <li>Any agent that can run a shell command can use it. No server to start.</li>
+    <li>quarry keeps secrets out of what passes through it. It cannot stop an agent from opening <code>.env</code> itself, so also deny those files in your agent's permission settings.</li>
+  </ul>
+
+  <h2>When something goes wrong</h2>
+  <ul>
+    <li><b>The answer is not there.</b> <code>search</code> always prints its best guesses, even when none fit. Rephrase with your code's own words, then use <code>quarry grep</code>.</li>
+    <li><b>"Nothing indexed here, and it's not a git repo."</b> Outside git, build the index by hand with <code>quarry index .</code>, and run it again after big changes.</li>
+    <li><b>A new function does not show up.</b> Its file is not tracked by git yet. Run <code>git add path/to/file</code>. After that, search re-indexes by itself (<code>quarry: files changed since indexing, re-indexing.</code>, about a second).</li>
+    <li><b>"[gone from the file since indexing. Run: quarry index .]"</b> You edited a file and searched with <code>--no-refresh</code>. Drop the flag, or run <code>quarry index .</code>.</li>
+    <li><b>A file is withheld, or a match is missing.</b> The file is on the sensitive list, or a secret in it was hidden, so the match cannot show. This is on purpose.</li>
+    <li><b>"no command ..." or a usage error.</b> Run <code>quarry help</code>, or <code>quarry help search</code> for one command.</li>
+  </ul>
+
+  <h2>Update and remove</h2>
+  <pre><code>npm install -g code-quarry@latest</code></pre>
+  <p class="says">Updates to the newest release. An index made by another version is refused, so run <code>quarry index .</code> if search tells you to.</p>
+  <pre><code>npm uninstall -g code-quarry</code></pre>
+  <p class="says">Removes the program and leaves your projects alone. To clean a project, delete its <code>.quarry/</code> folder and remove the "Code search" section that setup added to <code>AGENTS.md</code> and the other rules files. quarry deletes nothing itself. If you built from source: <code>cargo uninstall code-quarry</code>.</p>
+
+  <h2>Where next</h2>
+  <p>Curious how it ranks, how fast it is, how well it finds things, or how it keeps secrets out of its output? That is all in the lab notes box below. You do not need it to use quarry.</p>
+
+  <details class="lab" id="lab-notes">
+    <summary>
+      <span class="tab">Lab notes · optional · for the curious</span>
+      <span class="skip">Method, measurements, secret handling and limits. You can skip this and still use everything above.</span>
+    </summary>
+    <div class="body">
+
+      <h3>Method</h3>
+      <ul>
+        <li><b>Chunks:</b> tree-sitter splits each file by function. Languages: py, js, jsx, mjs, cjs, ts, mts, cts, tsx, go, rs, java. Git-tracked files only (untracked files are not indexed until <code>git add</code>); outside git, every file in the folder. Inside a git repo quarry uses that repo's own <code>.quarry/index</code> and ignores one in a parent folder. The comment block above a function is indexed with it. Comments are read after redaction, feed only the hashed keywords and vectors, and are not printed.</li>
+        <li><b>Ranking:</b> two rankers combined by rank: BM25 keywords on stemmed identifier words (counted 1.5×), and static word vectors weighted by how rare each token is in the repo. Each function then gains half its best caller's score.</li>
+        <li><b>Call links:</b> at index time tree-sitter links each call to the function of that name, same file first. Skipped when more than 3 functions share the name. The index stores only chunk numbers. A call on a line that redaction changed is not linked.</li>
+        <li><b>Model:</b> 27,628 tokens × 64 dimensions, stored as <code>i8</code>, compiled into the binary. Built from <code>BAAI/bge-small-en-v1.5</code> (MIT; notice in <code>rust/model/LICENSE</code>) by <code>tools/build_model.py</code> with the model2vec recipe. No neural network runs at search time.</li>
+        <li><b>Freshness:</b> search reads the live file. If a file changed since indexing, the function is found again by name; if it is gone, the result says to re-index. Every index build is a full rebuild, about 1.3 s per repo. <code>search</code> triggers one when a file it would read is newer than the index; <code>--no-refresh</code> skips that.</li>
+      </ul>
+
+      <h3>Exact text: grep (0.4.0)</h3>
+      <p class="meta">Source: the merged PR bretperry/code-quarry#1 and <code>quarry help grep</code> on 0.4.0. The PR's numbers are the author's own, from a Linux 4-core machine; not rerun for this page unless marked.</p>
+      <ul>
+        <li><b>Matches redacted text only.</b> It uses the same reader as <code>search</code> (<code>index::read_clean</code>). There is no match on raw text first, so <code>-l</code>, <code>-c</code> and the exit code reveal nothing about a secret's value. A line with a token, hash or <code>password = ...</code> shows <code>[REDACTED]</code>, so grepping for the hidden part finds nothing.</li>
+        <li><b>Regex:</b> Rust regex syntax, linear time. Lookaround and backreferences are errors (exit 2); <code>-P</code>, <code>-e</code>, <code>-o</code> and <code>-v</code> are not supported. A pattern matches within one line. <code>-n</code> is accepted and does nothing; line numbers always show. <code>-c</code> lists only files with a match, like ripgrep.</li>
+        <li><b>Files:</b> in a git repo, tracked and unignored files plus any file named on the command line; <code>--no-ignore</code> adds ignored ones. Outside git it skips folders that start with a dot. <code>.git</code> is never searched. Binary files and symlinks are skipped; files over 500 KB or not UTF-8 are skipped and named on stderr.</li>
+        <li><b>Caps:</b> 20,000 characters of output and 300 per line; a cut line ends with <code>... [cut]</code>.</li>
+        <li><b>Speed (measured, per the PR, date not recorded):</b> <code>quarry grep TODO</code> on axios (533 files), release build, hyperfine 30 runs, 4-core Linux Xeon: p50 223.7 ms, max 261.5 ms; a second run p50 227.9 ms. Without the pre-checks added late in review, p50 was 309.4 ms. Not measured by me.</li>
+        <li><b>Tests (per the PR, head <code>3fed37f</code>):</b> 98 unit and 59 e2e tests passed, clippy clean. One e2e case checks 64 leak repros from five QA rounds. Windows and macOS builds and CI were not run for that PR. CI now runs <code>cargo test</code> on Linux and macOS plus clippy (CHANGELOG, Unreleased).</li>
+        <li><b>Redaction rate (per the PR):</b> over 3,970 files in nine repos or sets, the PR's table counts 25,369 redactions at head, 0.68% fewer than at commit <code>f410fd5</code> (25,543). That is a change, not a rate; it does not say how many lines were scanned. The project README gives about 0.8% of lines across six public repos. The older 0.9% figure below is from 2026-11 on three repos; the rules have changed since.</li>
+        <li><b>Hooks for guards:</b> <code>quarry sensitive-list --json</code> (<code>{dirs, names, extensions, exempt_suffixes}</code>) and <code>quarry env-keys &lt;file&gt;</code>. quarry itself skips more files than that list.</li>
+      </ul>
+
+      <h3>Secrets</h3>
+      <p><b>Guarantees</b></p>
+      <ul>
+        <li>The index stores no source text: paths, line numbers, symbol names, hashed keywords, small vectors, all made after redaction.</li>
+        <li>Redaction runs twice: before indexing, and again on the live file at every search.</li>
+        <li>It fails closed. If redaction panics or will not settle, the file is withheld. Never read: non-UTF-8 files, files with NUL bytes, symlinks, paths leading out of the repo, files over 500 KB. An index from another version or a different redactor is refused.</li>
+        <li>Sensitive files are skipped by path, at index and at search: <code>.env*</code>, <code>*.env</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.tfvars</code>, <code>*.tfstate</code>, <code>id_rsa</code>, <code>.npmrc</code>, <code>.netrc</code>, <code>.ssh/</code>, <code>.aws/</code>, <code>secrets/</code>, <code>keys/</code>, <code>private/</code>, <code>vault/</code>, and any filename containing <code>secret</code>, <code>credential</code>, <code>password</code>, <code>apikey</code> or <code>service-account</code>. A real code file with such a name (<code>secrets_manager.py</code>) is not searchable. 0.4.0 widened this list (more config and credential file names, backups of them, and credential folders such as <code>.kube</code>); the full list and the full "shapes it leaves as they are" list live in <code>README.md</code> and <code>rust/src/redact.rs</code>.</li>
+      </ul>
+      <p><b>Detects:</b> about 50 token prefixes (AWS, GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, Google, npm, PyPI and others), JWTs, Telegram bot tokens, webhook URLs, private key blocks, passwords and tokens in URLs, <code>Bearer</code> and <code>Basic</code> values, high-entropy strings, and values assigned to sensitive names. It over-redacts: about 0.9% of lines across three real repos, mostly test fixtures, config labels and comments that mention tokens.</p>
+
+      <h3>Warnings</h3>
+      <div class="warn"><b>quarry protects only what passes through quarry.</b> An agent that opens files itself (Read, <code>cat</code>, any shell command) can still see secrets. To stop that, deny those paths in the agent's permission rules or hooks.</div>
+      <div class="warn"><b>Detection reads shapes, not meaning.</b> What slips past:
+        <ul>
+          <li>A short ordinary string under an ordinary name: <code>x = "hunter2"</code>.</li>
+          <li>An unquoted word with no digit: <code>password = hunter</code>.</li>
+          <li>A secret split across strings, encoded or obfuscated.</li>
+          <li>A secret in prose: <code>// the password is hunter2</code>.</li>
+          <li>Short or low-entropy keys of an unknown format.</li>
+          <li>A value on a later line of a multi-line call, or a short flag like <code>-p hunter2</code>.</li>
+          <li>An unquoted value with <code>.</code> or <code>&lt;</code> in it (<code>password: gecko.x</code>), a tuple (<code>let (user, pw) = ("bob", "x")</code>), or a non-random secret in a URL path.</li>
+        </ul>
+        Keep secrets out of source too; quarry is one layer of several.</div>
+      <div class="warn"><b>Small sample.</b> One person wrote the 30 queries; one query is 3.3 points. Use the code's own terms where you know them: they count the most.</div>
+      <div class="warn"><b>Not linked here:</b> the query set and repo exports behind the tables. Exact commands for re-running the 30-query test are not in the source README. The quality numbers were measured on 0.2 code and not rerun on 0.4.0; grep does not change ranking, but redaction changes since then are untested against them.</div>
+      <div class="warn"><b>Release state:</b> on 2026-12-01 <code>npm view code-quarry version</code> printed 0.2.0, while this page was written against the merged 0.4.0 source on <code>dev</code>. <code>quarry grep</code> works only once 0.4.0 or later is published. Install from source to get it now.</div>
+
+      <h3>Size and speed</h3>
+      <p class="meta">Measured 2026-11-02, 8-core Mac, exports of two real repos (3,648 chunks together).</p>
+      <div class="scroll"><table>
+        <tr><th></th><th>Postgres + ONNX (0.1)</th><th>Embedded (0.2)</th></tr>
+        <tr><td>Binary</td><td>42.5 MB</td><td>6.1 MB</td></tr>
+        <tr><td>Model</td><td>64 MB, downloaded</td><td>inside the binary</td></tr>
+        <tr><td>Database</td><td>pgvector in Docker: 656 MB image, 48.6 MB volume</td><td>none</td></tr>
+        <tr><td>Index</td><td>in Postgres</td><td>397 KB for 1,483 chunks</td></tr>
+        <tr><td>Search, with model load</td><td>230 ms before the database query</td><td>21 ms, whole search</td></tr>
+      </table></div>
+
+      <p class="meta">Binary size, 0.4.0 (with grep), release build on Apple silicon, measured 2026-12-01 on the Mac mini: 7.1 MB (7,084,544 bytes). Not measured: speed of 0.4.0 search.</p>
+
+      <h3>Search quality</h3>
+      <p><b>In short:</b> on 30 deliberately hard queries, the right function is in the top 5 about half the time (16 of 30). It is a fast first dig, not an oracle.</p>
+      <p class="meta">30 plain-English queries with hand-picked answers, same two repos. They avoid the words in the code on purpose.</p>
+      <svg viewBox="0 0 520 190" role="img" aria-label="Bar chart: queries out of 30 with the right answer in the top 5. bge-small via ONNX 16, embedded first release 11, comments indexed and ranking tuned 14, plus callers' scores 16.">
+        <line x1="190" y1="8" x2="190" y2="150" stroke="currentColor" stroke-width="1"/>
+        <g>
+          <text x="184" y="32" text-anchor="end">bge-small ONNX (0.1)</text>
+          <rect x="190" y="18" width="160" height="20" fill="var(--bar-dim)"/><text x="356" y="33">16</text>
+          <text x="184" y="68" text-anchor="end">embedded, first (0.2)</text>
+          <rect x="190" y="54" width="110" height="20" fill="var(--bar-dim)"/><text x="306" y="69">11</text>
+          <text x="184" y="104" text-anchor="end">+ comments, tuned</text>
+          <rect x="190" y="90" width="140" height="20" fill="var(--bar)"/><text x="336" y="105">14</text>
+          <text x="184" y="140" text-anchor="end">+ callers' scores</text>
+          <rect x="190" y="126" width="160" height="20" fill="var(--bar)"/><text x="356" y="141">16</text>
+        </g>
+        <line x1="190" y1="150" x2="490" y2="150" stroke="currentColor" stroke-width="1"/>
+        <text x="190" y="166" text-anchor="middle">0</text><text x="490" y="166" text-anchor="middle">30</text>
+        <text x="340" y="184" text-anchor="middle">queries with the right answer in the top 5 (of 30)</text>
+      </svg>
+      <div class="scroll"><table>
+        <tr><th></th><th>Top 5</th><th>Top result</th><th>MRR</th></tr>
+        <tr><td>bge-small via ONNX (0.1)</td><td>16 of 30</td><td>6 of 30</td><td>0.36</td></tr>
+        <tr><td>Embedded, first release (0.2)</td><td>11 of 30</td><td>7 of 30</td><td>0.28</td></tr>
+        <tr><td>Embedded, comments indexed, ranking tuned</td><td>14 of 30</td><td>8 of 30</td><td>0.36</td></tr>
+        <tr><td>Embedded, plus callers' scores</td><td>16 of 30</td><td>9 of 30</td><td>0.39</td></tr>
+      </table></div>
+      <p class="meta">Rows 1–2 measured 2026-11-02. Rows 3–4 measured 2026-11-09, after the repos had changed; the first release re-run on that data scores 11 of 30, 8 of 30, 0.31. MRR = mean reciprocal rank.</p>
+      <p><b>Second check:</b> 728 queries made from the comments above functions in five repos, with each target's comment deleted from the repo first so the index cannot have seen it. Callers' scores raised the right answer in the top 5 from 56% to 63% on whole comments (431 queries) and from 26% to 33% on comment fragments (297). Callees' scores made results worse. Latent semantic indexing and a learned reranker helped whole-comment queries but moved the 30 hard queries by at most one answer, so they were left out.</p>
+      <p class="meta">Tried and dropped: larger vectors (256 and 384 dimensions), query expansion, relevance feedback.</p>
+      <p><b>Result:</b> the 6 MB build (0.2) matched the neural version's 16 of 30 in the top 5. Indexing the comment above each function and counting keyword matches 1.5× won back 3 answers; callers' scores won 2 more.</p>
+    </div>
+  </details>
+
+  <footer>MIT license · <a href="https://github.com/bretperry/code-quarry">github.com/bretperry/code-quarry</a> · <a href="https://www.npmjs.com/package/code-quarry">npm</a> · Page written 2026-12-01 against quarry 0.4.0; search numbers last measured 2026-11-09</footer>
+</main>
+<script>
+  document.querySelectorAll("main pre").forEach(function (pre) {
+    if (pre.closest(".lab")) return;
+    var text = pre.innerText;
+    var b = document.createElement("button");
+    b.className = "copy"; b.textContent = "Copy";
+    b.onclick = function () {
+      navigator.clipboard.writeText(text).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1200); });
+    };
+    pre.appendChild(b);
+  });
+  var lab = document.getElementById("lab-notes");
+  addEventListener("beforeprint", function () { lab.open = true; });
+  if (location.hash === "#lab-notes") lab.open = true;
+  addEventListener("hashchange", function () { if (location.hash === "#lab-notes") lab.open = true; });
+</script>
+</body>
+</html>
