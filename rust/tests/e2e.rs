@@ -321,6 +321,8 @@ fn search_reindexes_when_a_file_changed() {
     let repo = Repo::new();
     repo.write("a.py", "def fetch_report():\n    return 1\n");
     repo.run(&["index", "."]);
+    // Filesystems stamp mtimes in coarse ticks; wait one out so b.py is strictly newer than the index.
+    std::thread::sleep(std::time::Duration::from_millis(50));
     repo.write("b.py", "def upload_invoice():\n    return 2\n");
     let out = repo.quarry(&["search", "upload invoice"]);
     assert!(String::from_utf8_lossy(&out.stderr).contains("re-indexing"));
