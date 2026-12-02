@@ -14,7 +14,7 @@
 
 Your agent doesn't need to read 40 files to find the retry logic. It needs the retry logic. `quarry` digs it out: plain-English search over every function in your repo, and exact-text search with secrets cut out, from one small binary that never touches the network.
 
-- **Reads whole functions instead of whole files.** Your agent gets the five functions that matter, not the files around them.
+- **Reads whole functions instead of whole files.** Your agent gets just the five functions that matter.
 - **Fast.** A search takes about 21 ms, model included. Indexing a whole repo takes about a second.
 - **No MCP server, so no context tax.** MCP tools load their definitions into every session, used or not. quarry is a plain command: it costs one short line in your rules file and nothing else until your agent runs it.
 - **Nothing to run.** No Docker, no database, no model download, no API key.
@@ -142,10 +142,10 @@ Detection reads shapes, so a secret written to look like ordinary code can pass.
 - Inside a string, a value runs to the closing quote or the first `;`, so a secret containing `;` (`"Password=ab;cd"`) shows its part after the `;`.
 - Under a secret-named YAML key (`secrets:`), a child value that is prose, a path, a slug like `my-db`, a number, or a template, or that sits under a schema key such as `type`, `description` or `enabled`, is shown. Translated text under such keys is shown too.
 - The Arabic letter mark (U+061C) in a file name is printed as is; other direction marks are escaped.
-- A key that names a Kubernetes Secret rather than holding one is never redacted: names starting with `existing` (`existingSecret`) or containing `pull` (`imagePullSecrets`).
+- A key that only names a Kubernetes Secret, and holds no value, is never redacted: names starting with `existing` (`existingSecret`) or containing `pull` (`imagePullSecrets`).
 - Under a secret-named YAML key, `key:` with a value of only lowercase letters (`key: token`) reads as a field name in a Kubernetes Secret reference and is shown; one with a digit, capital or symbol is hidden.
 - A netrc line inside a shell string (`echo 'machine h login u password x' >> ~/.netrc`) shows its password; netrc lines are recognized only at the start of a line.
-- Ansible Vault ciphertext (`!vault |` followed by `$ANSIBLE_VAULT;...`) is shown; it is encrypted, not a plaintext secret.
+- Ansible Vault ciphertext (`!vault |` followed by `$ANSIBLE_VAULT;...`) is shown; it is encrypted, so it exposes no plaintext secret.
 - A `|` block under a key that isn't on the secret-name list (`ssh_key: |`) is shown, while `api_key: |` is hidden whole. A private key inside either is still hidden by its `-----BEGIN ... PRIVATE KEY-----` shape.
 - A translated label without sentence punctuation under a key ending in `credential(s)` or `password` (`webauthn_credentials: Credenciales WebAuthn`) may be hidden.
 - Files with NUL bytes, and UTF-16 without a byte-order mark or mostly non-ASCII text, are skipped without a note; `quarry grep` names only files over 500 KB or not UTF-8 that it can recognize.
@@ -174,7 +174,7 @@ The binary is a few MB with the model inside, so there is nothing to download, a
 
 ## Search quality: the cost of being small
 
-**In short:** on 30 deliberately hard queries, the right function lands in the top 5 about half the time (16 of 30). It's a fast first dig, not an oracle. When the answer isn't there, `quarry grep` finds exact text.
+**In short:** on 30 deliberately hard queries, the right function lands in the top 5 about half the time (16 of 30). It's a fast first dig that points you toward the answer. When the answer isn't there, `quarry grep` finds exact text.
 
 <details>
 <summary>30 hard queries and 728 leak-free ones, with dates</summary>
