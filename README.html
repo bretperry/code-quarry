@@ -159,7 +159,7 @@ src/pay.py:5:    return client.post("/charge", amount, key=STRIPE_KEY)</code></p
   <details class="aside">
     <summary>Quarry grep or regular grep? <span class="why">· the trade-offs, if you are weighing it</span></summary>
     <ul>
-      <li><b>Use <code>quarry search</code> instead</b> when you only know what the code does, not what it says.</li>
+      <li><b>Use <code>quarry search</code> instead</b> when you know what the code does but not its exact text.</li>
       <li><b>Regular grep is fine</b> when you search alone, on your own screen, in a repo with no secrets, or you need a feature quarry lacks (<code>-v</code>, <code>-o</code>, lookaround).</li>
       <li><b>The trade:</b> a line with a hidden secret cannot be matched on the hidden part. That is the point, but grep will not find a key's value.</li>
     </ul>
@@ -168,7 +168,7 @@ src/pay.py:5:    return client.post("/charge", amount, key=STRIPE_KEY)</code></p
   <pre><code>quarry grep -i todo</code></pre>
   <p class="says">Ignores case. Prints <code>docs/notes.md:1:# TODO write docs</code>. On stderr it also names the files it withheld (see "What quarry will not show").</p>
   <pre><code>quarry grep -lF "retry"</code></pre>
-  <p class="says"><code>-F</code> means plain text, not a pattern. <code>-l</code> prints only the paths that match: <code>src/retry.py</code>.</p>
+  <p class="says"><code>-F</code> means the search text is matched literally, as plain text. <code>-l</code> prints only the paths that match: <code>src/retry.py</code>.</p>
   <pre><code>quarry grep -c "def "</code></pre>
   <p class="says"><code>-c</code> prints a count per matching file: <code>src/pay.py:1</code>, <code>src/retry.py:1</code>.</p>
   <details class="aside">
@@ -254,7 +254,7 @@ quarry: 1 file had redactions; matches inside it can't show</code></pre>
         <li><b>Caps:</b> 20,000 characters of output and 300 per line; a cut line ends with <code>... [cut]</code>.</li>
         <li><b>Speed (measured, per the PR, date not recorded):</b> <code>quarry grep TODO</code> on axios (533 files), release build, hyperfine 30 runs, 4-core Linux Xeon: p50 223.7 ms, max 261.5 ms; a second run p50 227.9 ms. Without the pre-checks added late in review, p50 was 309.4 ms. Not measured by me.</li>
         <li><b>Tests (per the PR, head <code>3fed37f</code>):</b> 98 unit and 59 e2e tests passed, clippy clean. One e2e case checks 64 leak repros from five QA rounds. Windows and macOS builds and CI were not run for that PR. CI now runs <code>cargo test</code> on Linux and macOS plus clippy (CHANGELOG, Unreleased).</li>
-        <li><b>Redaction rate (per the PR):</b> over 3,970 files in nine repos or sets, the PR's table counts 25,369 redactions at head, 0.68% fewer than at commit <code>f410fd5</code> (25,543). That is a change, not a rate; it does not say how many lines were scanned. The project README gives about 0.8% of lines across six public repos. The older 0.9% figure below is from 2026-11 on three repos; the rules have changed since.</li>
+        <li><b>Redaction rate (per the PR):</b> over 3,970 files in nine repos or sets, the PR's table counts 25,369 redactions at head, 0.68% fewer than at commit <code>f410fd5</code> (25,543). That figure is a change between two commits; it does not say how many lines were scanned. The project README gives about 0.8% of lines across six public repos. The older 0.9% figure below is from 2026-11 on three repos; the rules have changed since.</li>
         <li><b>Hooks for guards:</b> <code>quarry sensitive-list --json</code> (<code>{dirs, names, extensions, exempt_suffixes}</code>) and <code>quarry env-keys &lt;file&gt;</code>. quarry itself skips more files than that list.</li>
       </ul>
 
@@ -270,7 +270,7 @@ quarry: 1 file had redactions; matches inside it can't show</code></pre>
 
       <h3>Warnings</h3>
       <div class="warn"><b>quarry protects only what passes through quarry.</b> An agent that opens files itself (Read, <code>cat</code>, any shell command) can still see secrets. To stop that, deny those paths in the agent's permission rules or hooks.</div>
-      <div class="warn"><b>Detection reads shapes, not meaning.</b> What slips past:
+      <div class="warn"><b>Detection reads the shape of text and cannot read its meaning.</b> What slips past:
         <ul>
           <li>A short ordinary string under an ordinary name: <code>x = "hunter2"</code>.</li>
           <li>An unquoted word with no digit: <code>password = hunter</code>.</li>
@@ -299,7 +299,7 @@ quarry: 1 file had redactions; matches inside it can't show</code></pre>
       <p class="meta">Binary size, 0.4.0 (with grep), release build on Apple silicon, measured 2026-12-01 on the Mac mini: 7.1 MB (7,084,544 bytes). Not measured: speed of 0.4.0 search.</p>
 
       <h3>Search quality</h3>
-      <p><b>In short:</b> on 30 deliberately hard queries, the right function is in the top 5 about half the time (16 of 30). It is a fast first dig, not an oracle.</p>
+      <p><b>In short:</b> on 30 deliberately hard queries, the right function is in the top 5 about half the time (16 of 30). It is a fast first dig that points you toward the answer.</p>
       <p class="meta">30 plain-English queries with hand-picked answers, same two repos. They avoid the words in the code on purpose.</p>
       <svg viewBox="0 0 520 190" role="img" aria-label="Bar chart: queries out of 30 with the right answer in the top 5. bge-small via ONNX 16, embedded first release 11, comments indexed and ranking tuned 14, plus callers' scores 16.">
         <line x1="190" y1="8" x2="190" y2="150" stroke="currentColor" stroke-width="1"/>
