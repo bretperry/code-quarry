@@ -1,0 +1,29 @@
+{
+  "name": "bash-bouncer",
+  "version": "0.1.0",
+  "description": "A command guard for coding agents: refuses or escalates shell commands that only a human should run.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "FSL-1.1-MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bretperry/reins"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "reins": "bin/reins.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "sets/"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
