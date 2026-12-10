@@ -12,14 +12,14 @@
   <a href="https://github.com/bretperry/code-quarry/blob/dev/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5c5248"></a>
 </p>
 
-Your agent doesn't need to read 40 files to find the retry logic. It needs the retry logic. `quarry` digs it out: plain-English search over every function in your repo, and exact-text search with secrets cut out, from one small binary that never touches the network.
+Function finder for agents that does not require exact search terms, strips secrets, and uses a built-in embeddings model.
 
-- **Reads whole functions instead of whole files.** Your agent gets just the five functions that matter.
-- **Fast.** A search takes about 21 ms, model included. Indexing a whole repo takes about a second.
-- **No MCP server, so no context tax.** MCP tools load their definitions into every session, used or not. quarry is a plain command: it costs one short line in your rules file and nothing else until your agent runs it.
-- **Nothing to run.** No Docker, no database, no model download, no API key.
-- **Redacts detected secrets from its output.** Detected secrets are cut from everything quarry stores and prints, checked twice.
-- **Works with any AI agent.** One command adds the rule to `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor, Copilot, Cline, Windsurf, Kiro and Roo rules.
+- **Functions, not files.** Returns the top 5, with `path:lines`.
+- **Instant.** Built-in model, compiled into the binary: ~21 ms a search, ~1 s to index a repo.
+- **Nothing to run.** No network, API key, model download, Docker, or database.
+- **Redacts secrets** from everything it stores and prints.
+- **No MCP server.** So no context tax. A plain command: one line in agent rules.
+- **Any agent.** `quarry setup` adds that line to `AGENTS.md`, `CLAUDE.md`, Cursor, Copilot, etc.
 
 ## Dig in
 
