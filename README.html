@@ -87,7 +87,7 @@
   <pre><code>quarry version</code></pre>
   <p class="says">Prints <code>quarry 0.4.0</code> (or whatever you installed).</p>
   <details class="aside">
-    <summary>Plan B: build from source <span class="why">· only if the install above fails, or <code>quarry grep</code> says "no command" (it needs 0.4.0+)</span></summary>
+    <summary>Plan B: build from source <span class="why">· only if the install above fails</span></summary>
     <pre><code>git clone https://github.com/bretperry/code-quarry
 cd code-quarry/rust
 cargo install --path .</code></pre>
@@ -283,7 +283,7 @@ quarry: 1 file had redactions; matches inside it can't show</code></pre>
         Keep secrets out of source too; quarry is one layer of several.</div>
       <div class="warn"><b>Small sample.</b> One person wrote the 30 queries; one query is 3.3 points. Use the code's own terms where you know them: they count the most.</div>
       <div class="warn"><b>Not linked here:</b> the query set and repo exports behind the tables. Exact commands for re-running the 30-query test are not in the source README. The quality numbers were measured on 0.2 code and not rerun on 0.4.0; grep does not change ranking, but redaction changes since then are untested against them.</div>
-      <div class="warn"><b>Release state:</b> on 2026-12-01 <code>npm view code-quarry version</code> printed 0.2.0, while this page was written against the merged 0.4.0 source on <code>dev</code>. <code>quarry grep</code> works only once 0.4.0 or later is published. Install from source to get it now.</div>
+      <div class="warn"><b>Release state:</b> 0.4.0 has been on npm since 2026-12-10, so <code>npm install -g code-quarry</code> includes <code>quarry grep</code>. The npm release before it was 0.2.0, which has no <code>quarry grep</code>; update with <code>npm install -g code-quarry@latest</code>.</div>
 
       <h3>Size and speed</h3>
       <p class="meta">Measured 2026-11-02, 8-core Mac, exports of two real repos (3,648 chunks together).</p>
