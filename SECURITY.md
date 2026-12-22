@@ -14,4 +14,4 @@ Only the latest release gets fixes.
 
 ## Scope
 
-quarry redacts detected secrets from what it stores and prints. It doesn't stop other tools from reading files directly; see "Where its job ends" in the README.
+quarry redacts detected secrets from what it stores and prints. It doesn't stop other tools from reading files directly; see "Pair it with your agent's permissions" in the README.
